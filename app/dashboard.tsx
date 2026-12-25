@@ -151,11 +151,13 @@ export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset })
   const [market, setMarket] = useState("all");
   const [city, setCity] = useState("all");
   const [apiConnected, setApiConnected] = useState(false);
+  const [apiError, setApiError] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardResponse>(() =>
     buildDemoDashboard(demoDataset),
   );
 
   useEffect(() => {
+    setApiError(false);
     const fallback = buildDemoDashboard(demoDataset, country, Number(year), Number(quarter), market, city);
     setDashboard(fallback);
 
@@ -177,9 +179,13 @@ export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset })
         if (!current) return;
         setDashboard(payload);
         setApiConnected(true);
+        setApiError(false);
       })
       .catch(() => {
-        if (current) setApiConnected(false);
+        if (current) {
+          setApiConnected(false);
+          setApiError(true);
+        }
       });
 
     return () => {
@@ -224,7 +230,7 @@ export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset })
         <header className="topbar">
           <div className="breadcrumb"><span>分析</span><ChevronRight size={13} /><strong>市场总览</strong></div>
           <div className="topbar-right">
-            <span className={`api-status ${apiConnected ? "connected" : ""}`}><i />{apiConnected ? "Python API 已连接" : "本地样例"}</span>
+            <span className={`api-status ${apiConnected ? "connected" : ""}`}><i />{apiConnected ? "Python API 已连接" : apiError ? "API 连接失败" : "正在连接 API"}</span>
             <span className="topbar-divider" />
             <span className="avatar" aria-label="旅行市场分析">旅</span>
           </div>
@@ -267,6 +273,7 @@ export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset })
             <div className="filter-footnote">游客国籍筛选影响入境流量与来源构成；城市和景点指标仍展示全量统计。</div>
           </section>
 
+          {apiError && <div className="demo-notice" role="status"><Sparkles size={15} /><span>后端暂时无法连接，以下显示本地模拟样例。</span></div>}
           {!dashboard.available ? (
             <section className="empty-state">
               <span className="empty-icon"><Globe2 size={23} /></span>

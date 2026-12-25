@@ -1,41 +1,36 @@
 # 旅行市场分析 / Travel Signals
 
-Next.js 分析首页 + FastAPI 演示 API。首个演示国家为日本；`data/demo-japan.json` 中的所有数量均为模拟数据，不是官方统计，也不应作为旅行决策依据。
+Next.js 前端与 FastAPI 后端分别部署到 Vercel。前端通过同源 `/api` 路由代理调用 Python 服务，后端从 Neon Postgres 读取数据。
 
-## 前端
+## 本地开发
 
-需要 Node.js 与 npm：
+前端使用 `npm install` 和 `npm run dev`，访问 `http://localhost:3000`。
 
-```powershell
-npm install
-npm run dev
-```
-
-打开 `http://localhost:3000`。首页会先用本地样例立即呈现，随后尝试读取 FastAPI；服务未启动时会继续展示本地样例。
-
-## Python API
-
-在另一个终端运行：
+在另一个终端运行后端。
 
 ```powershell
 cd backend
 py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+uvicorn main:app --port 8000
 ```
 
-接口：
+没有 `DATABASE_URL` 时，后端读取 `backend/data/demo-japan.json`，健康检查会显示 `demo` 模式。设置该变量后，后端从数据库读取样例，健康检查会显示 `neon` 模式。
 
-- `GET /api/health`
-- `GET /api/v1/analytics/dashboard?country_code=JP&year=2025&quarter=2`
+## Vercel 部署
 
-前端开发服务器会把 `/api/*` 转发到本地 FastAPI。Vercel Services 尚未配置；部署阶段再把 `/api` 路径接到 Python 服务。
+创建两个项目并使用同一仓库。前端使用仓库根目录和 Next.js 框架。后端使用 `backend` 根目录和 FastAPI 框架。
 
-## 数据状态
+- 后端环境变量 `DATABASE_URL` 使用 Neon 的池化连接字符串，保存为敏感变量。
+- 前端环境变量 `API_BASE_URL` 设置为 Python 服务的 HTTPS 域名。前端代理会保留查询参数。
+- 后端运行 `backend/migrations/001_demo_datasets.sql` 创建样例表，再运行 `backend/seed.py` 写入样例。脚本从环境变量读取连接字符串。
+- 健康检查使用 `/api/health`。仪表盘接口使用 `/api/v1/analytics/dashboard`。
 
-- 当前唯一可展示数据：日本，2024–2025 年季度模拟样本。客源拆分字段按“游客国籍”建模，所有数值仍为模拟数据。
-- 国家筛选已包含美国、日本、中国、英国、法国、德国、西班牙、加拿大、澳大利亚和肯尼亚共和国；其他国家显示数据待接入状态。
-- 城市和景点的季度样例由演示基准值按模拟趋势缩放，仅用于交互预览。
-- Neon schema 草案位于 `backend/schema.sql`。当前没有 Neon 凭证，页面和 API 不会连接或写入数据库。
-- 真实数据接入前，需要逐条核验来源、许可、统计口径与更新时间。尤其要分清国籍、居住地、客源市场，以及入境人次、城市访问量和景点入场人次。
+通过 GitHub 导入时，需要在 Vercel 中连接有该私有仓库权限的 GitHub 账号。
+
+## 数据说明
+
+当前仅提供日本 2024 至 2025 年季度模拟样例。所有数值均为模拟数据。城市和景点数值按样例趋势缩放。其余国家显示待接入状态。
+
+`backend/schema.sql` 是后续接入来源数据的关系型 schema 草案。正式数据接入前需核验来源、许可和统计口径。

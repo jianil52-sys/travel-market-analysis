@@ -1,18 +1,31 @@
 from __future__ import annotations
 
 import json
+import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Query
 
 
-ROOT = Path(__file__).resolve().parents[1]
-DATA_PATH = ROOT / "data" / "demo-japan.json"
-DATA: dict[str, Any] = json.loads(DATA_PATH.read_text(encoding="utf-8"))
-BASE_PERIOD = next(
-    point for point in DATA["trend"] if point["period_key"] == DATA["base_period"]
-)
+DATA_PATH = Path(__file__).resolve().parent / "data" / "demo-japan.json"
+
+
+@lru_cache(maxsize=1)
+def load_dataset() -> dict[str, Any]:
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        return json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    import psycopg
+
+    with psycopg.connect(url, connect_timeout=10, prepare_threshold=None) as connection:
+        row = connection.execute(
+            "SELECT payload FROM demo_datasets WHERE country_code = %s", ("JP",)
+        ).fetchone()
+    if row is None:
+        raise RuntimeError("Japan dataset is missing")
+    return row[0]
 
 app = FastAPI(
     title="Travel Market Analysis API",
@@ -23,7 +36,8 @@ app = FastAPI(
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "mode": "demo"}
+    load_dataset()
+    return {"status": "ok", "mode": "neon" if os.environ.get("DATABASE_URL") else "demo"}
 
 
 def _growth(current: int, previous: int | None) -> float | None:
@@ -36,8 +50,8 @@ def _scale(value: int, ratio: float) -> int:
     return round(value * ratio)
 
 
-def _empty_response(country_code: str, year: int, quarter: int, market_code: str, city_id: str) -> dict[str, Any]:
-    country_name = DATA["country"]["name"] if country_code == DATA["country"]["code"] else country_code
+def _empty_response(data: dict[str, Any], country_code: str, year: int, quarter: int, market_code: str, city_id: str) -> dict[str, Any]:
+    country_name = data["country"]["name"] if country_code == data["country"]["code"] else country_code
     return {
         "available": False,
         "is_demo": True,
@@ -61,10 +75,10 @@ def _empty_response(country_code: str, year: int, quarter: int, market_code: str
         "cities": [],
         "attractions": [],
         "trend": [],
-        "source_label": DATA["source_label"],
+        "source_label": data["source_label"],
         "message": (
             "当前最小演示仅包含日本。其他国家的数据接入后会在此展示。"
-            if country_code != DATA["country"]["code"]
+            if country_code != data["country"]["code"]
             else "所选季度暂无演示数据，请调整年份或季度。"
         ),
     }
@@ -77,25 +91,27 @@ def make_dashboard(
     market_code: str,
     city_id: str,
 ) -> dict[str, Any]:
+    data = load_dataset()
+    base_period = next(point for point in data["trend"] if point["period_key"] == data["base_period"])
     country_code = country_code.upper()
-    market_code = market_code.upper()
-    if country_code != DATA["country"]["code"]:
-        return _empty_response(country_code, year, quarter, market_code, city_id)
+    market_code = market_code.upper() if market_code.lower() != "all" else "all"
+    if country_code != data["country"]["code"]:
+        return _empty_response(data, country_code, year, quarter, market_code, city_id)
 
     period = next(
-        (point for point in DATA["trend"] if point["year"] == year and point["quarter"] == quarter),
+        (point for point in data["trend"] if point["year"] == year and point["quarter"] == quarter),
         None,
     )
     if period is None:
-        return _empty_response(country_code, year, quarter, market_code, city_id)
+        return _empty_response(data, country_code, year, quarter, market_code, city_id)
 
-    inbound_ratio = period["inbound_visitors"] / BASE_PERIOD["inbound_visitors"]
-    city_ratio = period["city_visits"] / BASE_PERIOD["city_visits"]
-    attraction_ratio = period["attraction_admissions"] / BASE_PERIOD["attraction_admissions"]
+    inbound_ratio = period["inbound_visitors"] / base_period["inbound_visitors"]
+    city_ratio = period["city_visits"] / base_period["city_visits"]
+    attraction_ratio = period["attraction_admissions"] / base_period["attraction_admissions"]
 
     markets = []
     counted_visitors = 0
-    raw_markets = DATA["markets"]
+    raw_markets = data["markets"]
     for item in raw_markets[:-1]:
         visitors = _scale(item["visitors"], inbound_ratio)
         counted_visitors += visitors
@@ -117,7 +133,7 @@ def make_dashboard(
     )
 
     previous = next(
-        (point for point in DATA["trend"] if point["year"] == year - 1 and point["quarter"] == quarter),
+        (point for point in data["trend"] if point["year"] == year - 1 and point["quarter"] == quarter),
         None,
     )
     selected_market = next((item for item in markets if item["code"] == market_code), None)
@@ -132,12 +148,12 @@ def make_dashboard(
 
     cities = [
         {**item, "visitors": _scale(item["visitors"], city_ratio)}
-        for item in DATA["cities"]
+        for item in data["cities"]
         if city_id == "all" or item["id"] == city_id
     ]
     attractions = [
         {**item, "visitors": _scale(item["visitors"], attraction_ratio)}
-        for item in DATA["attractions"]
+        for item in data["attractions"]
         if city_id == "all" or item["city_id"] == city_id
     ]
     cities.sort(key=lambda item: item["visitors"], reverse=True)
@@ -162,7 +178,7 @@ def make_dashboard(
         "available": True,
         "is_demo": True,
         "country_code": country_code,
-        "country_name": DATA["country"]["name"],
+        "country_name": data["country"]["name"],
         "year": year,
         "quarter": quarter,
         "period_key": period["period_key"],
@@ -180,8 +196,8 @@ def make_dashboard(
         "markets": sorted(markets, key=lambda item: item["visitors"], reverse=True),
         "cities": cities,
         "attractions": attractions,
-        "trend": DATA["trend"],
-        "source_label": DATA["source_label"],
+        "trend": data["trend"],
+        "source_label": data["source_label"],
     }
 
 
