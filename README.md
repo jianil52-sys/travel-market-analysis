@@ -20,14 +20,19 @@ uvicorn main:app --port 8000
 
 ## Vercel 部署
 
-创建两个项目并使用同一仓库。前端使用仓库根目录和 Next.js 框架。后端使用 `backend` 根目录和 FastAPI 框架。
+两个 Vercel 项目连接同一个 GitHub 仓库。推送到 `main` 后，在两个项目的 Deployments 中核对生产部署的提交编号和状态。
+
+| 项目 | 框架 | 构建根目录 |
+| --- | --- | --- |
+| travel-market-analysis | Next.js | 仓库根目录 |
+| travel-market-analysis-api | FastAPI | `backend` |
 
 - 后端环境变量 `DATABASE_URL` 使用 Neon 的池化连接字符串，保存为敏感变量。
 - 前端环境变量 `API_BASE_URL` 设置为 Python 服务的 HTTPS 域名。前端代理会保留查询参数。
-- 后端运行 `backend/migrations/001_demo_datasets.sql` 创建样例表，再运行 `backend/seed.py` 写入样例。脚本从环境变量读取连接字符串。
+- 初始化数据库与运行 API 使用不同的权限，详见[后端部署说明](backend/README.md)。
 - 健康检查使用 `/api/health`。仪表盘接口使用 `/api/v1/analytics/dashboard`。
 
-通过 GitHub 导入时，需要在 Vercel 中连接有该私有仓库权限的 GitHub 账号。
+部署后，分别访问前端和后端的 `/api/health`，确认两者都返回 `status=ok` 和 `mode=neon`。通过前端访问 `/api/v1/analytics/dashboard?country_code=JP&year=2025&quarter=2`，确认返回的 `period_key` 为 `2025-Q2`。仅看到首页图表无法确认数据库已连接，因为页面内置模拟样例。
 
 ## 数据说明
 
