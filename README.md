@@ -16,7 +16,7 @@ pip install -r requirements.txt
 uvicorn main:app --port 8000
 ```
 
-没有 `DATABASE_URL` 时，后端读取 `backend/data/demo-japan.json`，健康检查会显示 `demo` 模式。设置该变量后，后端从数据库读取样例，健康检查会显示 `neon` 模式。
+后端需要在进程环境中设置只读的 `DATABASE_URL`。未配置或连接失败时返回 HTTP 503，页面不使用模拟回退。
 
 ## Vercel 部署
 
@@ -32,10 +32,10 @@ uvicorn main:app --port 8000
 - 初始化数据库与运行 API 使用不同的权限，详见[后端部署说明](backend/README.md)。
 - 健康检查使用 `/api/health`。仪表盘接口使用 `/api/v1/analytics/dashboard`。
 
-部署后，分别访问前端和后端的 `/api/health`，确认两者都返回 `status=ok` 和 `mode=neon`。通过前端访问 `/api/v1/analytics/dashboard?country_code=JP&year=2025&quarter=2`，确认返回的 `period_key` 为 `2025-Q2`。仅看到首页图表无法确认数据库已连接，因为页面内置模拟样例。
+部署后，分别访问前端和后端的 `/api/health`，确认两者都返回 `status=ok` 和 `mode=neon`。通过前端访问 `/api/v1/analytics/dashboard?country_code=JP&year=2025&quarter=2`，确认返回的 `period_key` 为 `2025-Q2`。健康检查的 `dataset` 应为 `jp-official`，仪表盘的 `is_demo` 应为 `false`。
 
 ## 数据说明
 
-当前仅提供日本 2024 至 2025 年季度模拟样例。所有数值均为模拟数据。城市和景点数值按样例趋势缩放。其余国家显示待接入状态。
+日本政府観光局（JNTO）提供[访日外客国籍月表](https://www.jnto.go.jp/statistics/data/_files/20261216_1615-5.xlsx)和[出入境年度表](https://www.jnto.go.jp/statistics/data/_files/20260819_1615-8.pdf)。出境季度值由出入国在留管理庁[主要港別・月別・出国日本人](https://www.e-stat.go.jp/dbview?sid=0003290049)全国合计行的三个月相加。以上统计由本项目整理和计算同比。
 
-`backend/schema.sql` 是后续接入来源数据的关系型 schema 草案。正式数据接入前需核验来源、许可和统计口径。
+年度查询使用 `quarter=0`，覆盖 1964—2025 年。国籍明细从 2003 年开始，季度出境覆盖 2006—2025 年。2026 年 10、11 月为推计值，12 月未收录。季度或年度不完整时保留空值。城市访问和具名景点暂缺同口径全国数据。

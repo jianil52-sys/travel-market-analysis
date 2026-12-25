@@ -1,0 +1,178 @@
+[
+  {
+    "key": "inbound",
+    "filename": "inbound.xlsx",
+    "url": "https://www.jnto.go.jp/statistics/data/_files/20261216_1615-5.xlsx",
+    "publisher": "日本政府観光局（JNTO）",
+    "sha": "29f1c852b60739db375d1055d20758eaa6f8a755a8d727c12a8c5f40560cf95e",
+    "size": 447967
+  },
+  {
+    "key": "annual",
+    "filename": "annual.pdf",
+    "url": "https://www.jnto.go.jp/statistics/data/_files/20260819_1615-8.pdf",
+    "publisher": "日本政府観光局（JNTO）",
+    "sha": "fdacfde0b4f16da75b5ed7fd7e26647f576cfea94a0a0df21a1f352d34ed87cc",
+    "size": 32052
+  },
+  {
+    "key": "out-2006",
+    "filename": "out-2006.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000001104342&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "58bd2c4c90d1990972d862341706077fb0f58eb771f8f426a804b7cae5079117",
+    "size": 23040
+  },
+  {
+    "key": "out-2007",
+    "filename": "out-2007.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000001223503&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "601700a8db3cd2a229a9662d308a49294aaee3c30b28ac64c392822a9b63388d",
+    "size": 37888
+  },
+  {
+    "key": "out-2008",
+    "filename": "out-2008.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000002945611&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "e35f005ad15542b1e3198535401d167b26fbf46987955a989043f3791c8ca0b0",
+    "size": 34304
+  },
+  {
+    "key": "out-2009",
+    "filename": "out-2009.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000007658334&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "c6ac93e04db0ec5741e81cf02fe3e662c0523ebee12321d94ced88850dd9d229",
+    "size": 38400
+  },
+  {
+    "key": "out-2010",
+    "filename": "out-2010.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000010189787&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "aa3af64f989a48e6b94fc9345af83cb8ba227ef60d9d08ebf2b1425aa1480d1b",
+    "size": 38400
+  },
+  {
+    "key": "out-2011",
+    "filename": "out-2011.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000013163429&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "641bc5b3dc42e80918d3f4fc426d999b245abcf476b9063bab4914676153de1c",
+    "size": 39936
+  },
+  {
+    "key": "out-2012",
+    "filename": "out-2012.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000021238965&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "93559b5ad56eaec278b1faa9329bc63d76c994905b1090c9b6df89ef13e4c066",
+    "size": 32768
+  },
+  {
+    "key": "out-2013",
+    "filename": "out-2013.xls",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000025370826&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "00f7e62f8cb28ce098c89df1daeed262bd2467fb61055d3ec193f17a0128f43b",
+    "size": 31232
+  },
+  {
+    "key": "out-2014",
+    "filename": "out-2014.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000030220415&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "fbd78637cf48b4f65c101fecf617c9d91180f6f22e6d6674c78e295eabe67c20",
+    "size": 14465
+  },
+  {
+    "key": "out-2015",
+    "filename": "out-2015.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031419172&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "f82bc3e259f11746fdd30117f25c72219b35e1f95964b21ab1955d93f04475ed",
+    "size": 14643
+  },
+  {
+    "key": "out-2016",
+    "filename": "out-2016.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031585945&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "735edb70d83ddeb6ff6bf5ad42d92a0eea267540b06b5774b214d23c8dd8d886",
+    "size": 16429
+  },
+  {
+    "key": "out-2017",
+    "filename": "out-2017.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031724908&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "992aae2686d22ddf5c9747578573152623df081714627d9563a2932dfc980514",
+    "size": 15205
+  },
+  {
+    "key": "out-2018",
+    "filename": "out-2018.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031832805&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "dd659eb95434ab9a9852aee78f0e1c8d992bbf7726a70f803869d06529ac257d",
+    "size": 15310
+  },
+  {
+    "key": "out-2019",
+    "filename": "out-2019.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000031961975&fileKind=0",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "3feb3d72ab2302c45b2acd96450b870e7ae9d095df1d7c82d6e92a50da93c22d",
+    "size": 14444
+  },
+  {
+    "key": "out-2020",
+    "filename": "out-2020.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000032104461&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "258dee09b75156ac1bb2f956394f178c459803e85553c4d4f298f4b2cb1ac7ef",
+    "size": 13974
+  },
+  {
+    "key": "out-2021",
+    "filename": "out-2021.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000032216468&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "47c4c1d92d5ce6dda3dc3b897077406ceeaba99f3c1f6f47f0ace6504d8fbbc5",
+    "size": 13070
+  },
+  {
+    "key": "out-2022",
+    "filename": "out-2022.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040067675&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "995057ed609c92190feed97b215bf605ba3f930f6b71d0b811dc5535e681d90a",
+    "size": 13087
+  },
+  {
+    "key": "out-2023",
+    "filename": "out-2023.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040187830&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "71429e14b79098ba36bf9dc0f075143f2854ed52455cab7c7ff993e679810d15",
+    "size": 13614
+  },
+  {
+    "key": "out-2024",
+    "filename": "out-2024.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040292950&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "a0fbb9201c041293e7f200e3296459324944a3007baf8663f58d41e4006c4194",
+    "size": 14092
+  },
+  {
+    "key": "out-2025",
+    "filename": "out-2025.xlsx",
+    "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040476166&fileKind=4",
+    "publisher": "出入国在留管理庁（e-Stat）",
+    "sha": "a0133a0963ebd464a76617a24fc820ba2b7f0bf9fbcf13b70540d90e84a59f3b",
+    "size": 20721
+  }
+]

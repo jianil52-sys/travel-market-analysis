@@ -1,212 +1,130 @@
-from __future__ import annotations
-
-import json
+"""Official Japanese visitor and departure statistics. Quarter 0 denotes an annual observation."""
 import os
-from functools import lru_cache
-from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Query
+import psycopg
+from fastapi import FastAPI, HTTPException, Query
+
+app = FastAPI(title="Travel Market Analysis API", version="0.2.0")
+JNTO = "日本政府観光局（JNTO）"
+ESTAT = "出入国在留管理庁（e-Stat）"
+SOURCES = {
+    "inbound": "https://www.jnto.go.jp/statistics/data/_files/20261216_1615-5.xlsx",
+    "annual": "https://www.jnto.go.jp/statistics/data/_files/20260819_1615-8.pdf",
+    "outbound": "https://www.e-stat.go.jp/dbview?sid=0003290049",
+}
 
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "demo-japan.json"
-
-
-@lru_cache(maxsize=1)
-def load_dataset() -> dict[str, Any]:
+def connect():
     url = os.environ.get("DATABASE_URL")
     if not url:
-        return json.loads(DATA_PATH.read_text(encoding="utf-8"))
-    import psycopg
-
-    with psycopg.connect(url, connect_timeout=10, prepare_threshold=None) as connection:
-        row = connection.execute(
-            "SELECT payload FROM demo_datasets WHERE country_code = %s", ("JP",)
-        ).fetchone()
-    if row is None:
-        raise RuntimeError("Japan dataset is missing")
-    return row[0]
-
-app = FastAPI(
-    title="Travel Market Analysis API",
-    version="0.1.0",
-    description="旅行市场分析最小演示 API。当前仅提供日本模拟样本。",
-)
+        raise HTTPException(503, "未配置官方统计数据库")
+    return psycopg.connect(url, connect_timeout=8, prepare_threshold=None)
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    load_dataset()
-    return {"status": "ok", "mode": "neon" if os.environ.get("DATABASE_URL") else "demo"}
+def health():
+    try:
+        with connect() as db:
+            ready = db.execute("SELECT EXISTS(SELECT 1 FROM jp_annual) AND "
+                               "EXISTS(SELECT 1 FROM jp_monthly WHERE code='ALL') AND "
+                               "EXISTS(SELECT 1 FROM jp_monthly WHERE code='OUT')").fetchone()[0]
+    except psycopg.Error:
+        raise HTTPException(503, "官方统计数据库暂不可用") from None
+    if not ready:
+        raise HTTPException(503, "官方统计尚未导入")
+    return {"status": "ok", "mode": "neon", "dataset": "jp-official"}
 
 
-def _growth(current: int, previous: int | None) -> float | None:
-    if not previous:
+def growth(value, previous):
+    if value is None or not previous:
         return None
-    return round((current - previous) / previous * 100, 1)
+    return round((value - previous) / previous * 100, 1)
 
 
-def _scale(value: int, ratio: float) -> int:
-    return round(value * ratio)
+def period_key(year, quarter):
+    return f"{year}-Q{quarter}" if quarter else str(year)
 
 
-def _empty_response(data: dict[str, Any], country_code: str, year: int, quarter: int, market_code: str, city_id: str) -> dict[str, Any]:
-    country_name = data["country"]["name"] if country_code == data["country"]["code"] else country_code
-    return {
-        "available": False,
-        "is_demo": True,
-        "country_code": country_code,
-        "country_name": country_name,
-        "year": year,
-        "quarter": quarter,
-        "period_key": f"{year}-Q{quarter}",
-        "inbound_visitors": 0,
-        "inbound_total_visitors": 0,
-        "outbound_visitors": 0,
-        "city_visits": 0,
-        "attraction_admissions": 0,
-        "inbound_yoy_pct": None,
-        "outbound_yoy_pct": None,
-        "city_yoy_pct": None,
-        "attraction_yoy_pct": None,
-        "selected_market": market_code,
-        "selected_city": city_id,
-        "markets": [],
-        "cities": [],
-        "attractions": [],
-        "trend": [],
-        "source_label": data["source_label"],
-        "message": (
-            "当前最小演示仅包含日本。其他国家的数据接入后会在此展示。"
-            if country_code != data["country"]["code"]
-            else "所选季度暂无演示数据，请调整年份或季度。"
-        ),
-    }
+def present(year, quarter, market, rows, labels):
+    values = {(y, q, code): n for y, q, code, n, _, _ in rows}
+    coverage = {code: months for y, q, code, _, months, _ in rows if (y, q) == (year, quarter)}
+    expected = 3 if quarter else 12
+    total = values.get((year, quarter, "ALL"))
+    inbound = values.get((year, quarter, market))
+    outbound = values.get((year, quarter, "OUT"))
 
-
-def make_dashboard(
-    country_code: str,
-    year: int,
-    quarter: int,
-    market_code: str,
-    city_id: str,
-) -> dict[str, Any]:
-    data = load_dataset()
-    base_period = next(point for point in data["trend"] if point["period_key"] == data["base_period"])
-    country_code = country_code.upper()
-    market_code = market_code.upper() if market_code.lower() != "all" else "all"
-    if country_code != data["country"]["code"]:
-        return _empty_response(data, country_code, year, quarter, market_code, city_id)
-
-    period = next(
-        (point for point in data["trend"] if point["year"] == year and point["quarter"] == quarter),
-        None,
-    )
-    if period is None:
-        return _empty_response(data, country_code, year, quarter, market_code, city_id)
-
-    inbound_ratio = period["inbound_visitors"] / base_period["inbound_visitors"]
-    city_ratio = period["city_visits"] / base_period["city_visits"]
-    attraction_ratio = period["attraction_admissions"] / base_period["attraction_admissions"]
+    def reason(code):
+        if values.get((year, quarter, code)) is not None:
+            return None
+        if coverage.get(code):
+            return f"仅有 {coverage[code]}/{expected} 个月，未合计"
+        if code == "OUT":
+            return "该期未收录出境月表" if quarter else "JNTO 尚无该年年值"
+        if code == "ALL" and not quarter:
+            return "JNTO 尚无该年年值"
+        return "该期无此国籍或地区明细" if code != "ALL" else "该期无访日月表"
 
     markets = []
-    counted_visitors = 0
-    raw_markets = data["markets"]
-    for item in raw_markets[:-1]:
-        visitors = _scale(item["visitors"], inbound_ratio)
-        counted_visitors += visitors
-        markets.append(
-            {
-                **item,
-                "visitors": visitors,
-                "share_pct": round(visitors / period["inbound_visitors"] * 100, 1),
-            }
-        )
-    other = raw_markets[-1]
-    other_visitors = max(0, period["inbound_visitors"] - counted_visitors)
-    markets.append(
-        {
-            **other,
-            "visitors": other_visitors,
-            "share_pct": round(other_visitors / period["inbound_visitors"] * 100, 1),
-        }
-    )
-
-    previous = next(
-        (point for point in data["trend"] if point["year"] == year - 1 and point["quarter"] == quarter),
-        None,
-    )
-    selected_market = next((item for item in markets if item["code"] == market_code), None)
-    inbound_visitors = selected_market["visitors"] if selected_market else period["inbound_visitors"]
-    inbound_previous = None
-    if previous:
-        inbound_previous = (
-            _scale(inbound_visitors, previous["inbound_visitors"] / period["inbound_visitors"])
-            if selected_market
-            else previous["inbound_visitors"]
-        )
-
-    cities = [
-        {**item, "visitors": _scale(item["visitors"], city_ratio)}
-        for item in data["cities"]
-        if city_id == "all" or item["id"] == city_id
-    ]
-    attractions = [
-        {**item, "visitors": _scale(item["visitors"], attraction_ratio)}
-        for item in data["attractions"]
-        if city_id == "all" or item["city_id"] == city_id
-    ]
-    cities.sort(key=lambda item: item["visitors"], reverse=True)
-    attractions.sort(key=lambda item: item["visitors"], reverse=True)
-
-    city_visits = period["city_visits"] if city_id == "all" else sum(item["visitors"] for item in cities)
-    attraction_admissions = (
-        period["attraction_admissions"]
-        if city_id == "all"
-        else sum(item["visitors"] for item in attractions)
-    )
-    previous_city = previous["city_visits"] if previous else None
-    previous_attractions = previous["attraction_admissions"] if previous else None
-    if previous and city_id != "all":
-        previous_city = _scale(city_visits, previous["city_visits"] / period["city_visits"])
-        previous_attractions = _scale(
-            attraction_admissions,
-            previous["attraction_admissions"] / period["attraction_admissions"],
-        )
-
+    for code, name in labels.items():
+        visitors = values.get((year, quarter, code))
+        if visitors is not None and total:
+            markets.append({"name": name, "code": code, "visitors": visitors,
+                            "share_pct": round(visitors / total * 100, 1),
+                            "origin_market_type": "nationality"})
+    markets.sort(key=lambda m: (-m["visitors"], m["code"]))
+    periods = ([(y, q) for y in range(max(2003, year - 1), year + 1) for q in range(1, 5)]
+               if quarter else [(y, 0) for y in range(max(1964, year - 7), year + 1)])
+    trend = [{"period_key": period_key(y, q), "year": y, "quarter": q,
+              "inbound_visitors": values.get((y, q, "ALL")),
+              "outbound_visitors": values.get((y, q, "OUT"))} for y, q in periods]
     return {
-        "available": True,
-        "is_demo": True,
-        "country_code": country_code,
-        "country_name": data["country"]["name"],
-        "year": year,
-        "quarter": quarter,
-        "period_key": period["period_key"],
-        "inbound_visitors": inbound_visitors,
-        "inbound_total_visitors": period["inbound_visitors"],
-        "outbound_visitors": period["outbound_visitors"],
-        "city_visits": city_visits,
-        "attraction_admissions": attraction_admissions,
-        "inbound_yoy_pct": _growth(inbound_visitors, inbound_previous),
-        "outbound_yoy_pct": _growth(period["outbound_visitors"], previous["outbound_visitors"] if previous else None),
-        "city_yoy_pct": _growth(city_visits, previous_city),
-        "attraction_yoy_pct": _growth(attraction_admissions, previous_attractions),
-        "selected_market": market_code,
-        "selected_city": city_id,
-        "markets": sorted(markets, key=lambda item: item["visitors"], reverse=True),
-        "cities": cities,
-        "attractions": attractions,
-        "trend": data["trend"],
-        "source_label": data["source_label"],
+        "available": True, "is_demo": False, "country_code": "JP", "country_name": "日本",
+        "year": year, "quarter": quarter, "period_key": period_key(year, quarter),
+        "inbound_visitors": inbound, "inbound_total_visitors": total, "outbound_visitors": outbound,
+        "inbound_reason": reason(market), "outbound_reason": reason("OUT"),
+        "inbound_yoy_pct": growth(inbound, values.get((year - 1, quarter, market))),
+        "outbound_yoy_pct": growth(outbound, values.get((year - 1, quarter, "OUT"))),
+        "selected_market": market if market != "ALL" else "all", "selected_city": "all",
+        "markets": markets, "market_options": [{"code": c, "name": n} for c, n in labels.items()],
+        "trend": trend, "city_visits": None, "attraction_admissions": None, "cities": [], "attractions": [],
+        "city_yoy_pct": None, "attraction_yoy_pct": None,
+        "city_reason": "暂无同口径的全国城市访问统计",
+        "attraction_reason": "暂无同口径的全国具名景点入场统计",
+        "source_label": f"{JNTO} · {ESTAT}" if quarter else JNTO, "sources": SOURCES,
     }
+
+
+def make_dashboard(country_code, year, quarter, market_code, city_id):
+    if country_code.upper() != "JP":
+        return {"available": False, "country_code": country_code.upper(), "is_demo": False,
+                "message": "目前仅接入日本官方统计。"}
+    if city_id != "all":
+        raise HTTPException(422, "全国出入境统计不提供城市拆分")
+    market = market_code.upper()
+    try:
+        with connect() as db:
+            labels = dict(db.execute("SELECT code,display_name FROM jp_series WHERE kind='market' ORDER BY code"))
+            if market != "ALL" and market not in labels:
+                raise HTTPException(422, "未收录该国籍或地区")
+            rows = db.execute("""
+                SELECT year,quarter,code,people,months,estimated FROM jp_periods
+                WHERE year BETWEEN %s AND %s AND ((quarter > 0) = %s)
+                  AND (code IN ('ALL','OUT') OR (year >= %s AND quarter = %s))
+                """, (year - (1 if quarter else 7), year, bool(quarter), year - 1, quarter)).fetchall()
+    except psycopg.Error:
+        raise HTTPException(503, "官方统计数据库暂不可用") from None
+    return present(year, quarter, market, rows, labels)
 
 
 @app.get("/api/v1/analytics/dashboard")
 def get_dashboard(
     country_code: str = Query(default="JP", min_length=2, max_length=2),
-    year: int = Query(default=2025, ge=2000, le=2100),
-    quarter: int = Query(default=2, ge=1, le=4),
+    year: int = Query(default=2025, ge=1964, le=2026),
+    quarter: int = Query(default=2, ge=0, le=4, description="0 为全年，1—4 为季度"),
     market_code: str = Query(default="all", max_length=12),
     city_id: str = Query(default="all", max_length=32),
 ) -> dict[str, Any]:
+    if year < 2003 and quarter:
+        raise HTTPException(422, "2003 年之前仅有年度统计")
     return make_dashboard(country_code, year, quarter, market_code, city_id)

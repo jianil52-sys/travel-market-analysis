@@ -1,5 +1,5 @@
 -- Neon/Postgres starter schema for verified source data.
--- The current dashboard uses data/demo-japan.json and does not write to a database.
+-- The live Japan dashboard uses migrations 002 and 003. This is a separate general schema draft.
 
 CREATE TABLE IF NOT EXISTS data_sources (
   id TEXT PRIMARY KEY,

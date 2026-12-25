@@ -53,14 +53,15 @@ h1, h2, p { margin: 0; }
 h1 { font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; letter-spacing: -.025em; }
 h2 { font-size: 17px; font-weight: 650; color: #203850; }
 .source { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
-.source span { color: #875214; }
+.source, .source a { flex-wrap: wrap; }
+.source a, .methodology a { color: #2857a4; text-decoration: underline; text-underline-offset: 3px; }
 .source svg, .metric-icon { flex: none; }
 .filter-panel, .metric-card, .panel, .empty-state {
   min-width: 0; border: 1px solid var(--line); border-radius: 12px;
   background: #fff; box-shadow: var(--shadow-card);
 }
 .filter-panel { padding: 16px 20px 19px; }
-.filters { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1.1fr 1.2fr; gap: 16px; }
+.filters { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr; gap: 16px; }
 .filter-control { display: grid; gap: 6px; min-width: 0; }
 .filter-label, .panel-heading > span, .delta-caption { font-size: 12px; color: var(--muted); }
 .select-wrap { position: relative; min-width: 0; }
@@ -71,7 +72,7 @@ h2 { font-size: 17px; font-weight: 650; color: #203850; }
 .select-wrap select:hover { border-color: #99b2cc; }
 .select-wrap > svg { position: absolute; top: 15px; right: 10px; color: var(--muted); pointer-events: none; }
 .demo-notice { color: #864f14; font-size: 13px; }
-.metric-grid, .analysis-grid, .lower-grid { display: grid; gap: var(--gap); }
+.metric-grid, .analysis-grid { display: grid; gap: var(--gap); }
 .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .metric-card { padding: 17px 20px; }
 .metric-label { display: flex; align-items: center; gap: 9px; color: #445d76; font-weight: 550; }
@@ -84,11 +85,10 @@ h2 { font-size: 17px; font-weight: 650; color: #203850; }
 .metric-value small { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
 .delta { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 640; }
 .delta-caption { order: -1; margin-right: 3px; font-weight: 400; }
-.delta.positive, .city-growth, .attraction-growth { color: #08745d; }
+.delta.positive { color: #08745d; }
 .delta.negative { color: #ab4435; }
 .delta.neutral { color: var(--muted); font-size: 12px; font-weight: 400; }
 .analysis-grid { grid-template-columns: minmax(0, 1.55fr) minmax(370px, 1fr); }
-.lower-grid { grid-template-columns: minmax(340px, 1fr) minmax(0, 1.35fr); align-items: start; }
 .panel { padding: 19px 21px 15px; scroll-margin-top: 16px; }
 .panel-heading { min-height: 28px; margin-bottom: 12px; }
 .text-button { min-height: 44px; margin-block: -8px; color: #2857a4; font-size: 13px; cursor: pointer; }
@@ -96,35 +96,21 @@ h2 { font-size: 17px; font-weight: 650; color: #203850; }
 .chart-loading, .empty-list { display: grid; place-items: center; height: 270px; color: var(--muted); }
 .trend-panel { display: flex; flex-direction: column; }
 .trend-panel > div:last-child { flex: 1; min-height: 270px; }
-.market-row, .city-row, .city-table-head, .attraction-row, .attraction-table-head {
+.market-row {
   display: grid; align-items: center; width: 100%; gap: 12px; padding: 0 5px; text-align: left; font-size: 13px;
 }
-.market-row, .city-row { min-height: 44px; cursor: pointer; border-radius: 6px; }
-.market-row { grid-template-columns: 21px minmax(72px, auto) 1fr 54px 45px; gap: 9px; }
-.market-row:hover, .city-row:hover { background: #f4f7fb; }
-.market-row.selected, .city-row.selected { background: #eaf2fc; color: #174c8c; box-shadow: inset 3px 0 #4176b5; }
-.market-rank, .attraction-rank, .market-share { color: var(--muted); font-size: 12px; }
-.market-bar-track, .city-visitors i { height: 6px; background: #edf2f7; border-radius: 4px; }
-.market-bar-track i, .city-visitors b { display: block; height: 100%; border-radius: inherit; background: #7398c4; }
+.market-row { min-height: 44px; cursor: pointer; border-radius: 6px; }
+.market-row { grid-template-columns: 21px minmax(72px, auto) 1fr 78px 45px; gap: 9px; }
+.market-row:hover { background: #f4f7fb; }
+.market-row.selected { background: #eaf2fc; color: #174c8c; box-shadow: inset 3px 0 #4176b5; }
+.market-rank, .market-share { color: var(--muted); font-size: 12px; }
+.market-bar-track { height: 6px; background: #edf2f7; border-radius: 4px; }
+.market-bar-track i { display: block; height: 100%; border-radius: inherit; background: #7398c4; }
 .market-row.selected .market-bar-track i { background: #2857a4; }
-.market-value, .market-share, .city-growth, .attraction-growth, .attraction-visitors { text-align: right; }
-.market-value, .city-growth, .attraction-growth { font-weight: 600; }
+.market-value, .market-share { text-align: right; }
+.market-value { font-weight: 600; }
 .market-bottom { border-top: 1px solid var(--line); margin-top: 7px; padding: 12px 5px 0; color: var(--muted); font-size: 13px; }
 .market-bottom strong { color: #253e56; font-size: 15px; }
-.city-row, .city-table-head, .attraction-row, .attraction-table-head { grid-template-columns: minmax(0, 1fr) 90px 68px; min-height: 58px; }
-.attraction-row { grid-template-columns: 24px minmax(0, 1fr) 90px 68px; }
-.city-table-head, .attraction-table-head { min-height: 34px; color: var(--muted); font-size: 12px; }
-.city-table-head span:not(:first-child), .attraction-table-head span:not(:first-child) { text-align: right; }
-.city-row, .attraction-row { border-top: 1px solid #edf1f6; }
-.city-identity { display: flex; align-items: center; gap: 12px; }
-.city-rank, .attraction-rank { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: #546c84; border-radius: 6px; font-size: 12px; background: #f0f4f8; }
-.city-row:first-child .city-rank, .attraction-rank.first { color: white; background: #38658f; }
-.city-visitors { display: grid; justify-items: end; gap: 5px; }
-.city-visitors i { width: 68px; height: 4px; }
-.city-visitors b { background: #459b92; }
-.attraction-info { display: grid; gap: 2px; }
-.attraction-info small { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
-.attraction-info small i { width: 3px; height: 3px; background: #95a6b6; border-radius: 50%; }
 .empty-list { height: 115px; font-size: 13px; }
 .methodology { font-size: 13px; line-height: 1.85; color: var(--muted); }
 .methodology summary { width: fit-content; padding-block: 10px; cursor: pointer; color: #3c5b79; font-weight: 550; }
@@ -133,11 +119,11 @@ h2 { font-size: 17px; font-weight: 650; color: #203850; }
 .empty-state button { min-height: 44px; margin-top: 8px; padding: 0 18px; border-radius: 7px; color: #fff; background: #2857a4; cursor: pointer; }
 @media (max-width: 900px) {
   .app-shell { --gap: 14px; }
-  .analysis-grid, .lower-grid { grid-template-columns: minmax(0, 1fr); }
+  .analysis-grid { grid-template-columns: minmax(0, 1fr); }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters { gap: 9px; }
   .select-wrap select { padding-left: 8px; }
-  .market-row { grid-template-columns: 21px 84px 1fr 66px 55px; }
+  .market-row { grid-template-columns: 21px 84px 1fr 80px 55px; }
 }
 @media (max-width: 700px) {
   .app-shell { --gap: 12px; }
@@ -148,26 +134,23 @@ h2 { font-size: 17px; font-weight: 650; color: #203850; }
   .source { flex-wrap: wrap; gap: 4px; }
   .filter-panel, .metric-card, .panel { padding: 14px; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .filter-control:first-child { grid-column: 1 / -1; }
   .metric-label { gap: 6px; font-size: 13px; }
   .metric-icon { width: 24px; height: 24px; }
-  .metric-value { font-size: clamp(20px, 5.6vw, 26px); }
+  .metric-value { font-size: clamp(18px, 5vw, 26px); }
+  .metric-value small { font-size: 11px; }
   .metric-value small { margin-left: 4px; }
-  .market-row { grid-template-columns: 18px 72px 1fr 52px 43px; gap: 6px; padding-inline: 2px; }
-  .city-row, .city-table-head, .attraction-row, .attraction-table-head { gap: 6px; padding-inline: 2px; }
-  .city-row, .city-table-head, .attraction-table-head { grid-template-columns: minmax(0, 1fr) 72px 54px; }
-  .attraction-row { grid-template-columns: 24px minmax(0, 1fr) 72px 54px; }
-  .attraction-info small { gap: 3px; }
-  .city-identity { gap: 6px; }
-  .city-visitors i { width: 55px; }
+  .market-row { grid-template-columns: 18px 68px 1fr 76px 40px; gap: 6px; padding-inline: 2px; }
 }
 @media (max-width: 390px) {
   .metric-card { padding: 12px 9px; }
   .metric-label { flex-wrap: wrap; }
   .metric-icon { display: none; }
+  .metric-value small { display: block; margin: 3px 0 0; }
+  .main-nav .brand { margin-right: auto; }
+  .select-wrap select { font-size: 13px; }
   .main-nav { gap: 12px; }
   .dashboard-content { padding-inline: 11px; }
-  .attraction-info small i, .attraction-info small { display: none; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

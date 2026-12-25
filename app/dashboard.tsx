@@ -12,8 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { buildDemoDashboard } from "@/app/lib/demo";
-import type { DashboardResponse, DemoDataset } from "@/app/types";
+import type { DashboardResponse } from "@/app/types";
 
 const ReactECharts = dynamic(() => import("echarts-for-react"), {
   ssr: false,
@@ -33,6 +32,7 @@ const COUNTRIES = [
   { code: "KE", name: "肯尼亚共和国" },
 ];
 
+const exact = (value: number) => value.toLocaleString("zh-CN");
 const formatCompact = (value: number) =>
   new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
@@ -41,7 +41,7 @@ function TrendChart({ data }: { data: DashboardResponse }) {
     () => ({
       animationDuration: 420,
       color: ["#2857a4", "#d9893d"],
-      grid: { top: 44, right: 23, bottom: 32, left: 48, containLabel: false },
+      grid: { top: 44, right: 23, bottom: 32, left: 59, containLabel: false },
       legend: {
         top: 0,
         right: 4,
@@ -55,12 +55,12 @@ function TrendChart({ data }: { data: DashboardResponse }) {
         borderWidth: 0,
         textStyle: { color: "#f8fafc", fontSize: 12 },
         confine: true,
-        valueFormatter: (value) => `${formatCompact(Number(value))} 人次`,
+        valueFormatter: (value) => value == null || value === "-" ? "—" : `${exact(Number(value))} 人次`,
       },
       xAxis: {
         type: "category",
         boundaryGap: false,
-        data: data.trend.map((point) => point.period_key.replace("20", "")),
+        data: data.trend.map((point) => point.quarter ? point.period_key.slice(2) : point.period_key),
         axisLine: { lineStyle: { color: "#e8edf2" } },
         axisTick: { show: false },
         axisLabel: { color: "#607287", fontSize: 12, margin: 13 },
@@ -68,16 +68,14 @@ function TrendChart({ data }: { data: DashboardResponse }) {
       yAxis: {
         type: "value",
         min: 0,
-        max: 12_000_000,
-        interval: 3_000_000,
-        axisLabel: { color: "#607287", fontSize: 12, formatter: (value: number) => `${value / 10_000}万` },
+        axisLabel: { color: "#607287", fontSize: 12, formatter: (value: number) => formatCompact(value) },
         splitLine: { lineStyle: { color: "#edf1f5", type: "dashed" } },
       },
       series: [
         {
-          name: "入境游客",
+          name: "访日外客",
           type: "line",
-          smooth: 0.26,
+          smooth: false,
           showSymbol: true,
           symbolSize: 6,
           data: data.trend.map((point) => point.inbound_visitors),
@@ -85,9 +83,9 @@ function TrendChart({ data }: { data: DashboardResponse }) {
           areaStyle: { opacity: 0.08 },
         },
         {
-          name: "出境游客",
+          name: "日本人出境",
           type: "line",
-          smooth: 0.26,
+          smooth: false,
           showSymbol: true,
           symbolSize: 5,
           data: data.trend.map((point) => point.outbound_visitors),
@@ -102,7 +100,7 @@ function TrendChart({ data }: { data: DashboardResponse }) {
 }
 
 function Delta({ value }: { value: number | null }) {
-  if (value === null) return <span className="delta neutral">同比 — 缺少上年同期数据</span>;
+  if (value === null) return <span className="delta neutral">同比 — 上年同期缺失或为零</span>;
   const positive = value >= 0;
   const Icon = positive ? ArrowUpRight : ArrowDownRight;
   return (
@@ -137,71 +135,47 @@ function FilterSelect({
   );
 }
 
-export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset }) {
+const YEARS = Array.from({ length: 63 }, (_, i) => 2026 - i);
+
+export default function Dashboard() {
   const [country, setCountry] = useState("JP");
   const [year, setYear] = useState("2025");
   const [quarter, setQuarter] = useState("2");
   const [market, setMarket] = useState("all");
-  const [city, setCity] = useState("all");
-  const [apiError, setApiError] = useState(false);
-  const [dashboard, setDashboard] = useState<DashboardResponse>(() =>
-    buildDemoDashboard(demoDataset),
-  );
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ key: string; data: DashboardResponse | null }>();
+  const [options, setOptions] = useState<DashboardResponse["market_options"]>([]);
+  const query = new URLSearchParams({ country_code: country, year, quarter, market_code: market }).toString();
+  const dashboard = result?.key === query ? result.data : undefined;
 
   useEffect(() => {
-    setApiError(false);
-    const fallback = buildDemoDashboard(demoDataset, country, Number(year), Number(quarter), market, city);
-    setDashboard(fallback);
-
-    const query = new URLSearchParams({
-      country_code: country,
-      year,
-      quarter,
-      market_code: market,
-      city_id: city,
-    });
-    let current = true;
-
-    fetch(`/api/v1/analytics/dashboard?${query.toString()}`, { cache: "no-store" })
+    if (country !== "JP") return;
+    const controller = new AbortController();
+    fetch(`/api/v1/analytics/dashboard?${query}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error("Python API unavailable");
-        return (await response.json()) as DashboardResponse;
-      })
-      .then((payload) => {
-        if (!current) return;
-        setDashboard(payload);
-        setApiError(false);
+        if (!response.ok) throw new Error("Unavailable");
+        const data: DashboardResponse = await response.json();
+        if (data.is_demo !== false || !data.available || !data.sources) throw new Error("No official data");
+        if (!controller.signal.aborted) {
+          setOptions(data.market_options);
+          setResult({ key: query, data });
+        }
       })
       .catch(() => {
-        if (current) {
-          setApiError(true);
-        }
+        if (!controller.signal.aborted) setResult({ key: query, data: null });
       });
+    return () => controller.abort();
+  }, [country, query, retry]);
 
-    return () => {
-      current = false;
-    };
-  }, [city, country, demoDataset, market, quarter, year]);
-
-  const countryName = COUNTRIES.find((item) => item.code === country)?.name ?? country;
-  const cityName = demoDataset.cities.find((item) => item.id === city)?.name;
-  const marketName = dashboard.markets.find((item) => item.code === market)?.name;
-  const maxMarket = Math.max(...dashboard.markets.map((item) => item.visitors), 1);
-  const maxCity = Math.max(...dashboard.cities.map((item) => item.visitors), 1);
-  const noAttractions = dashboard.attractions.length === 0;
-  const missingAttractions = `样本未收录${cityName ?? countryName}的景点`;
-  const metrics = [
-    { label: `${marketName ?? ""}入境游客`, value: dashboard.inbound_visitors, delta: dashboard.inbound_yoy_pct, icon: ArrowDownRight, tone: "blue" },
-    { label: "出境游客", value: dashboard.outbound_visitors, delta: dashboard.outbound_yoy_pct, icon: ArrowUpRight, tone: "amber" },
-    { label: `${cityName ?? "城市"}访问`, value: dashboard.city_visits, delta: dashboard.city_yoy_pct, icon: MapPin, tone: "teal" },
-    { label: `${cityName ?? ""}景点入场`, value: noAttractions ? null : dashboard.attraction_admissions, delta: dashboard.attraction_yoy_pct, icon: Landmark, tone: "violet" },
-  ];
-
-  function selectCountry(code: string) {
-    setCountry(code);
-    setCity("all");
-    setMarket("all");
-  }
+  const countryName = COUNTRIES.find((item) => item.code === country)?.name;
+  const marketName = options.find((item) => item.code === market)?.name;
+  const maxMarket = Math.max(1, ...(dashboard?.markets.map((item) => item.visitors) ?? []));
+  const metrics = dashboard ? [
+    { label: marketName ? `访日外客 · ${marketName}` : "访日外客", value: dashboard.inbound_visitors, delta: dashboard.inbound_yoy_pct, reason: dashboard.inbound_reason, icon: ArrowDownRight, tone: "blue" },
+    { label: "日本人出境", value: dashboard.outbound_visitors, delta: dashboard.outbound_yoy_pct, reason: dashboard.outbound_reason, icon: ArrowUpRight, tone: "amber" },
+    { label: "城市访问", value: null, delta: null, reason: dashboard.city_reason, icon: MapPin, tone: "teal" },
+    { label: "景点入场", value: null, delta: null, reason: dashboard.attraction_reason, icon: Landmark, tone: "violet" },
+  ] : [];
 
   return (
     <div className="app-shell" id="overview">
@@ -211,138 +185,96 @@ export default function Dashboard({ demoDataset }: { demoDataset: DemoDataset })
             <Globe2 size={24} /><strong>TRAVEL SIGNALS</strong>
           </a>
           <a href="#overview">市场总览</a>
-          {dashboard.available && <>
-            <a href="#destinations">热门城市</a>
-            <a href="#attractions">景点排行</a>
-          </>}
+          {country === "JP" && dashboard && <><a href="#trend">出入境趋势</a><a href="#markets">客源市场</a></>}
         </nav>
       </header>
-
       <main className="dashboard-content">
         <div className="page-heading">
           <h1>旅行市场总览</h1>
-          <div className="source"><Database size={15} aria-hidden="true" />数据来源
-            <span>{dashboard.source_label}</span>
-          </div>
+          {country === "JP" && dashboard && <div className="source">
+            <Database size={15} aria-hidden="true" />数据来源
+            <a href={quarter === "0" ? dashboard.sources.annual : dashboard.sources.inbound}>日本政府観光局（JNTO）</a>
+            {quarter !== "0" && <a href={dashboard.sources.outbound}>出入国在留管理庁（e-Stat）</a>}
+          </div>}
         </div>
-
         <section className="filter-panel" aria-label="数据筛选">
           <div className="filters">
-            <FilterSelect label="目的地" value={country} onChange={selectCountry}>
+            <FilterSelect label="目的地" value={country} onChange={(code) => { setCountry(code); setMarket("all"); }}>
               {COUNTRIES.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
             </FilterSelect>
-            <FilterSelect label="年份" value={year} onChange={setYear}>
-              <option value="2025">2025 年</option><option value="2024">2024 年</option>
+            <FilterSelect label="年份" value={year} onChange={(value) => {
+              setYear(value);
+              if (Number(value) < 2003) { setQuarter("0"); setMarket("all"); }
+            }}>
+              {YEARS.map((y) => <option value={y} key={y}>{y} 年</option>)}
             </FilterSelect>
-            <FilterSelect label="季度" value={quarter} onChange={setQuarter}>
-              {[1, 2, 3, 4].map((item) => <option key={item} value={item}>{`第 ${item} 季度`}</option>)}
+            <FilterSelect label="统计周期" value={quarter} onChange={setQuarter}>
+              <option value="0">全年</option>
+              {Number(year) >= 2003 && [1, 2, 3, 4].map((q) => <option key={q} value={q}>{`第 ${q} 季度`}</option>)}
             </FilterSelect>
-            <FilterSelect label="城市" value={city} onChange={setCity}>
-              <option value="all">全部城市</option>
-              {dashboard.available && demoDataset.cities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </FilterSelect>
-            <FilterSelect label="游客国籍" value={market} onChange={setMarket}>
-              <option value="all">全部国籍</option>
-              {dashboard.markets.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+            <FilterSelect label="访日外客国籍 / 地区" value={market} onChange={setMarket}>
+              <option value="all">全部国籍及地区</option>
+              {country === "JP" && Number(year) >= 2003 && options.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
             </FilterSelect>
           </div>
         </section>
 
-        {apiError && <div className="demo-notice" role="status">接口暂不可用，当前使用本地模拟样本。</div>}
-        {!dashboard.available ? (
+        {country !== "JP" ? (
           <section className="empty-state" role="status">
-            <Globe2 size={30} aria-hidden="true" />
-            <h2>{countryName} · {year} Q{quarter} 暂无数据</h2>
-            <p>{country !== demoDataset.country.code
-              ? `当前样本仅覆盖${demoDataset.country.name}，尚未接入${countryName}数据。`
-              : "样本未收录该季度，请选择其他季度。"}</p>
-            {country !== demoDataset.country.code &&
-              <button type="button" onClick={() => selectCountry(demoDataset.country.code)}>查看{demoDataset.country.name}样本</button>}
+            <h2>尚未接入{countryName}官方统计</h2>
+            <button type="button" onClick={() => setCountry("JP")}>查看日本</button>
+          </section>
+        ) : dashboard === undefined ? (
+          <div className="chart-loading" role="status">正在读取官方统计…</div>
+        ) : dashboard === null ? (
+          <section className="empty-state" role="alert">
+            <h2>暂时无法读取官方统计</h2>
+            <button type="button" onClick={() => { setResult(undefined); setRetry(retry + 1); }}>重新加载</button>
           </section>
         ) : (
           <>
             <section className="metric-grid" aria-label="关键指标">
-              {metrics.map(({ label, value, delta, icon: Icon, tone }) => (
+              {metrics.map(({ label, value, delta, reason, icon: Icon, tone }) => (
                 <article className="metric-card" key={tone}>
                   <div className="metric-label"><span className={`metric-icon ${tone}`}><Icon size={17} /></span>{label}</div>
-                  <div className="metric-value">{value === null ? "—" : <>{formatCompact(value)}<small>人次</small></>}</div>
-                  {value === null ? <span className="delta neutral">{missingAttractions}</span> : <Delta value={delta} />}
+                  <div className="metric-value">{value === null ? "—" : <>{exact(value)}<small>人次</small></>}</div>
+                  {value === null ? <span className="delta neutral">{reason}</span> : <Delta value={delta} />}
                 </article>
               ))}
             </section>
-
             <section className="analysis-grid">
-              <article className="panel trend-panel">
-                <div className="panel-heading">
-                  <h2>出入境趋势</h2>
-                  <span>全国 · 万人次</span>
-                </div>
+              <article className="panel trend-panel" id="trend">
+                <div className="panel-heading"><h2>出入境趋势</h2><span>全国 · 人次</span></div>
                 <TrendChart data={dashboard} />
               </article>
-
-              <article className="panel market-panel">
+              <article className="panel market-panel" id="markets">
                 <div className="panel-heading">
                   <h2>主要客源市场</h2>
-                  {market !== "all" && <button className="text-button" type="button" onClick={() => setMarket("all")}>清除国籍筛选</button>}
+                  {market !== "all" && <button className="text-button" type="button" onClick={() => setMarket("all")}>清除筛选</button>}
                 </div>
-                <div className="market-list">
-                  {dashboard.markets.slice(0, 6).map((item, index) => (
-                    <button className={`market-row ${market === item.code ? "selected" : ""}`} key={item.code} onClick={() => setMarket(market === item.code ? "all" : item.code)} type="button" aria-pressed={market === item.code}>
-                      <span className="market-rank">0{index + 1}</span>
-                      <span className="market-name">{item.name}</span>
-                      <span className="market-bar-track"><i style={{ width: `${(item.visitors / maxMarket) * 100}%` }} /></span>
-                      <span className="market-value">{formatCompact(item.visitors)}</span>
-                      <span className="market-share">{item.share_pct.toFixed(1)}%</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="market-bottom"><span>全部国籍入境人次</span><strong>{formatCompact(dashboard.inbound_total_visitors)}</strong></div>
-              </article>
-            </section>
-
-            <section className="lower-grid">
-              <article className="panel cities-panel" id="destinations">
-                <div className="panel-heading">
-                  <h2>热门城市</h2>
-                  {city !== "all" && <button className="text-button" type="button" onClick={() => setCity("all")}>查看全部城市</button>}
-                </div>
-                <div className="city-table-head"><span>城市</span><span>访问人次 ↓</span><span>样本同比</span></div>
-                <div className="city-list">
-                  {dashboard.cities.map((item, index) => (
-                    <button className={`city-row ${city === item.id ? "selected" : ""}`} key={item.id} type="button" onClick={() => setCity(city === item.id ? "all" : item.id)} aria-pressed={city === item.id}>
-                      <span className="city-identity">{city === "all" && <span className="city-rank">{String(index + 1).padStart(2, "0")}</span>}<strong>{item.name}</strong></span>
-                      <span className="city-visitors"><strong>{formatCompact(item.visitors)}</strong><i><b style={{ width: `${(item.visitors / maxCity) * 100}%` }} /></i></span>
-                      <span className="city-growth">+{item.yoy_pct.toFixed(1)}%</span>
-                    </button>
-                  ))}
-                </div>
-              </article>
-
-              <article className="panel attractions-panel" id="attractions">
-                <div className="panel-heading"><h2>景点排行</h2></div>
-                {noAttractions ? <div className="empty-list" role="status">{missingAttractions}</div> : <>
-                  <div className="attraction-table-head"><span>景点</span><span>入场人次 ↓</span><span>样本同比</span></div>
-                  <div className="attraction-list">
-                    {dashboard.attractions.slice(0, 5).map((item, index) => (
-                      <div className="attraction-row" key={item.id}>
-                        <span className={`attraction-rank ${index === 0 ? "first" : ""}`}>{String(index + 1).padStart(2, "0")}</span>
-                        <span className="attraction-info"><strong>{item.name}</strong><small>{item.city_name}<i />{item.category}</small></span>
-                        <span className="attraction-visitors"><strong>{formatCompact(item.visitors)}</strong></span>
-                        <span className="attraction-growth">+{item.yoy_pct.toFixed(1)}%</span>
-                      </div>
+                {dashboard.markets.length > 0 && dashboard.inbound_total_visitors !== null ? <>
+                  <div className="market-list">
+                    {dashboard.markets.slice(0, 6).map((item, index) => (
+                      <button className={`market-row ${market === item.code ? "selected" : ""}`} key={item.code} onClick={() => setMarket(market === item.code ? "all" : item.code)} type="button" aria-pressed={market === item.code}>
+                        <span className="market-rank">0{index + 1}</span>
+                        <span className="market-name">{item.name}</span>
+                        <span className="market-bar-track"><i style={{ width: `${(item.visitors / maxMarket) * 100}%` }} /></span>
+                        <span className="market-value">{exact(item.visitors)}</span>
+                        <span className="market-share">{item.share_pct.toFixed(1)}%</span>
+                      </button>
                     ))}
                   </div>
-                </>}
+                  <div className="market-bottom"><span>访日外客总人次</span><strong>{exact(dashboard.inbound_total_visitors)}</strong></div>
+                </> : <div className="empty-list">{Number(year) < 2003 ? "国籍及地区月表始于 2003 年" : "该期月度明细不完整，未排名"}</div>}
               </article>
             </section>
-
             <details className="methodology">
               <summary>统计口径与排名依据</summary>
               <ul>
-                <li>客源按游客国籍划分，占比以当季全部入境人次为分母。国籍筛选仅影响入境指标，趋势图展示全国总量。</li>
-                <li>城市和景点分别按访问人次、入场人次降序排列。城市访问量与入境人次分开统计。</li>
-                <li>分国籍、城市和景点的人次以 {demoDataset.base_period} 样本为基准，按对应季度总量比例缩放。</li>
-                <li>指标同比与上年同季度比较。榜单中的样本同比为固定示例值，不随季度变化。</li>
+                <li>访日外客按国籍及地区统计，剔除在日居住的外国人，计入临时上陆者等。国籍筛选仅影响访日外客指标。</li>
+                <li>客源按 <a href={dashboard.sources.inbound}>JNTO 国籍月表</a>具名市场人次降序取前六，占比以全国访日外客为分母。地区小计不参与排名。</li>
+                <li>日本人出境按<a href={dashboard.sources.outbound}>出入国在留管理庁月表</a>全国总数统计，不分目的地。季度须有完整三个月，全年总量取 <a href={dashboard.sources.annual}>JNTO 年表</a>。</li>
+                <li>同比比较同一口径的上年同期。2026 年 10、11 月为推计值，12 月缺报，未计算第四季度。</li>
               </ul>
             </details>
           </>
